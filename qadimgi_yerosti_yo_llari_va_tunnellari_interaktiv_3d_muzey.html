@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Qadimgi Yerosti Yo‘llari va Tunnellari — Interaktiv 3D Muzey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #14110d;
+      --panel: rgba(24, 19, 14, 0.84);
+      --panel-strong: rgba(20, 16, 12, 0.94);
+      --border: rgba(212, 169, 98, 0.34);
+      --gold: #d4a962;
+      --gold-bright: #f0ca83;
+      --sand: #e6d6bc;
+      --muted: #b8a890;
+      --stone: #5c5449;
+      --brick: #8c5538;
+      --water: #3e8ca8;
+      --vent: #7cc6d6;
+      --entry: #66b56d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--sand);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Loading & Welcome Screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #2c2218 0%, #14100b 65%, #0c0906 100%);
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-badge {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(212, 169, 98, 0.08);
+      margin-bottom: 18px;
+    }
+
+    .loader-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(24px, 4.2vw, 44px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      max-width: 780px;
+      margin-bottom: 12px;
+      text-shadow: 0 4px 22px rgba(0, 0, 0, 0.65);
+    }
+
+    .loader-sub {
+      color: var(--muted);
+      max-width: 600px;
+      font-size: clamp(14px, 1.8vw, 16px);
+      line-height: 1.55;
+      margin-bottom: 28px;
+    }
+
+    .progress-wrap {
+      width: min(360px, 85vw);
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 169, 98, 0.22);
+      margin-bottom: 12px;
+    }
+
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #9a6d32, #f0ca83);
+      transition: width 0.25s ease;
+    }
+
+    #progress-text {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .start-actions {
+      display: none;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .start-actions.visible {
+      display: flex;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid var(--gold-bright);
+      background: linear-gradient(135deg, #c99748 0%, #9b6c2b 100%);
+      color: #140f0a;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 13px 26px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(212, 169, 98, 0.28);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(32, 25, 18, 0.8);
+      color: var(--sand);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(212, 169, 98, 0.16);
+      border-color: var(--gold);
+    }
+
+    .controls-hint {
+      margin-top: 22px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      justify-content: center;
+    }
+
+    .key-cap {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1px solid rgba(212, 169, 98, 0.4);
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--gold-bright);
+      font-weight: 600;
+      font-size: 11px;
+      margin-right: 4px;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px;
+    }
+
+    #hud.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-pill {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+      box-shadow: 0 0 12px var(--gold);
+    }
+
+    .brand-name {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.03em;
+    }
+
+    .zone-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .toolbar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      color: var(--sand);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(212, 169, 98, 0.2);
+      border-color: var(--gold-bright);
+    }
+
+    .tool-btn.active {
+      background: var(--gold);
+      color: #16100a;
+      border-color: var(--gold-bright);
+    }
+
+    /* Crosshair & Interaction Prompt */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(240, 202, 131, 0.85);
+      border-radius: 1px;
+    }
+
+    #crosshair::before {
+      width: 10px;
+      height: 2px;
+      top: 4px;
+      left: 0;
+    }
+
+    #crosshair::after {
+      width: 2px;
+      height: 10px;
+      left: 4px;
+      top: 0;
+    }
+
+    #crosshair.highlight::before,
+    #crosshair.highlight::after {
+      background: #fff2c6;
+      box-shadow: 0 0 8px var(--gold-bright);
+    }
+
+    #interact-prompt {
+      position: fixed;
+      top: calc(50% + 26px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 13;
+      pointer-events: none;
+      background: var(--panel-strong);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    #interact-prompt.visible {
+      display: block;
+    }
+
+    /* Mini-Map */
+    #minimap-card {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 14;
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 8px;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    #minimap-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold-bright);
+    }
+
+    #minimap-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    #minimap-canvas {
+      display: block;
+      width: 148px;
+      height: 148px;
+      border-radius: 8px;
+      background: #0e0b08;
+      border: 1px solid rgba(212, 169, 98, 0.2);
+    }
+
+    /* Guided Tour Bar */
+    #tour-card {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 14;
+      pointer-events: auto;
+      width: min(460px, calc(100vw - 24px));
+      background: var(--panel-strong);
+      border: 1px solid var(--gold);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 12px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+
+    #tour-card.visible {
+      display: block;
+    }
+
+    .tour-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .tour-step-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #15100a;
+      background: var(--gold);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .tour-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 15px;
+      color: var(--gold-bright);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .tour-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--sand);
+      margin-bottom: 10px;
+    }
+
+    .tour-nav {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tour-nav button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(212, 169, 98, 0.14);
+      color: var(--sand);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tour-nav button:hover {
+      background: rgba(212, 169, 98, 0.28);
+      border-color: var(--gold-bright);
+    }
+
+    .tour-close {
+      background: transparent !important;
+      border: none !important;
+      color: var(--muted) !important;
+      font-size: 16px !important;
+      cursor: pointer;
+      padding: 0 4px !important;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 30;
+      background: var(--panel-strong);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Status note for pointer lock */
+    #fps-banner {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(20, 15, 11, 0.8);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      display: none;
+    }
+
+    #fps-banner.visible {
+      display: block;
+    }
+
+    /* Modals (History Info & Full Map & Object Info) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 6, 4, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: min(760px, 100%);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--panel-strong);
+      border: 1px solid var(--gold);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid rgba(212, 169, 98, 0.22);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 20px;
+      color: var(--gold-bright);
+    }
+
+    .modal-close {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--sand);
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: rgba(212, 169, 98, 0.2);
+    }
+
+    .info-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .info-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .info-tab.active {
+      background: var(--gold);
+      color: #16100a;
+      border-color: var(--gold-bright);
+    }
+
+    .info-body h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 17px;
+      color: var(--gold-bright);
+      margin-bottom: 8px;
+    }
+
+    .info-body p {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--sand);
+      margin-bottom: 10px;
+    }
+
+    .info-callout {
+      border-left: 3px solid var(--gold);
+      background: rgba(212, 169, 98, 0.09);
+      padding: 10px 14px;
+      border-radius: 0 10px 10px 0;
+      font-size: 13px;
+      color: #efe2ca;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .info-mini-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(212, 169, 98, 0.22);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .info-mini-card strong {
+      color: var(--gold-bright);
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .info-mini-card span {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      display: block;
+    }
+
+    /* Full Map */
+    .fullmap-layout {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    #fullmap-canvas {
+      width: 100%;
+      max-width: 480px;
+      aspect-ratio: 1 / 1;
+      display: block;
+      background: #0d0a07;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 0 auto;
+      cursor: pointer;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--sand);
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    .teleport-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .teleport-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(212, 169, 98, 0.28);
+      background: rgba(212, 169, 98, 0.08);
+      color: var(--sand);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .teleport-btn:hover {
+      background: rgba(212, 169, 98, 0.24);
+      border-color: var(--gold-bright);
+    }
+
+    /* Mobile Touch Controls */
+    #mobile-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 11;
+      pointer-events: none;
+      display: none;
+    }
+
+    #mobile-controls.visible {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: fixed;
+      left: 18px;
+      bottom: 24px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(24, 19, 14, 0.45);
+      border: 2px solid rgba(212, 169, 98, 0.45);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #f0ca83, #a87633);
+      border: 2px solid #fff3d1;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      transform: translate(0px, 0px);
+    }
+
+    #mobile-action-btns {
+      position: fixed;
+      right: 18px;
+      bottom: 196px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mob-btn {
+      appearance: none;
+      border: 1px solid var(--gold);
+      background: rgba(24, 19, 14, 0.8);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Orbit hint */
+    #orbit-hint {
+      position: fixed;
+      bottom: 18px;
+      left: 14px;
+      z-index: 12;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      display: none;
+      pointer-events: none;
+    }
+
+    #orbit-hint.visible {
+      display: block;
+    }
+
+    @media (max-width: 720px) {
+      .fullmap-layout {
+        grid-template-columns: 1fr;
+      }
+      #minimap-canvas {
+        width: 116px;
+        height: 116px;
+      }
+      #tour-card {
+        bottom: 158px;
+        width: calc(100vw - 24px);
+      }
+      .tool-btn span.lbl {
+        display: none;
+      }
+      .tool-btn {
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading / Welcome Screen -->
+  <div id="loading-screen">
+    <div class="loader-badge">Virtual Tarix Muzeyi • 8-sinf uchun</div>
+    <h1 class="loader-title">Qadimgi Yerosti Yo‘llari va Tunnellari</h1>
+    <p class="loader-sub">
+      Tosh va g‘isht tunnellar, arkalar, yog‘och eshiklar, shamollatish quduqlari hamda yerosti suv kanallari tuzilishini interaktiv 3D muhitda kashf eting.
+    </p>
+    <div class="progress-wrap"><div id="progress-bar"></div></div>
+    <div id="progress-text">3D yerosti majmuasi qurilmoqda…</div>
+    <div class="start-actions" id="start-actions">
+      <button class="btn-primary" id="btn-start-fps">Sayohatni boshlash (1-shaxs)</button>
+      <button class="btn-secondary" id="btn-start-tour">Yerosti sayohati (7 bosqich)</button>
+      <button class="btn-secondary" id="btn-start-orbit">Umumiy 3D ko‘rinish</button>
+    </div>
+    <div class="controls-hint">
+      <span><span class="key-cap">W A S D</span> Yurish</span>
+      <span><span class="key-cap">Sichqoncha</span> Atrofga qarash</span>
+      <span><span class="key-cap">E</span> / <span class="key-cap">Bosish</span> Eshik / Chiroq</span>
+      <span><span class="key-cap">ESC</span> Sichqonchani bo‘shatish</span>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="brand-pill">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-name">Qadimgi Yerosti Majmuasi</div>
+          <div class="zone-label" id="current-zone-label">1. Yerosti majmuasiga kirish</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="tool-btn active" id="btn-mode-fps" title="Birinchi shaxs ko‘rinishi">🚶 <span class="lbl">1-shaxs</span></button>
+        <button class="tool-btn" id="btn-mode-orbit" title="Umumiy 3D maket ko‘rinishi">🧭 <span class="lbl">3D Ko‘rinish</span></button>
+        <button class="tool-btn" id="btn-tour" title="7 bosqichli virtual sayohat">🚩 <span class="lbl">Sayohat</span></button>
+        <button class="tool-btn" id="btn-lights" title="Barcha chiroqlarni yoqish/o‘chirish">🔥 <span class="lbl">Chiroqlar</span></button>
+        <button class="tool-btn" id="btn-info" title="Tarixiy ma’lumotlar">📜 <span class="lbl">Ma’lumot</span></button>
+        <button class="tool-btn" id="btn-map" title="To‘liq yerosti xaritasi">🗺️ <span class="lbl">Xarita</span></button>
+        <button class="tool-btn" id="btn-reset" title="Boshlang‘ich joyga qaytish">↺ <span class="lbl">Boshi</span></button>
+        <button class="tool-btn" id="btn-audio" title="Ovozni yoqish/o‘chirish">🔇</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="interact-prompt"></div>
+  <div id="fps-banner">Ekranni bosib atrofga qarang (sichqonchani sudrab ham ko‘rish mumkin) • ESC — chiqish</div>
+  <div id="orbit-hint">Aylantirish: sudrab harakatlantiring • Yaqinlashtirish: g‘ildirak yoki chimchilash</div>
+  <div id="toast"></div>
+
+  <!-- Guided Tour Card -->
+  <div id="tour-card">
+    <div class="tour-top">
+      <span class="tour-step-badge" id="tour-step-badge">1 / 7 bosqich</span>
+      <button class="tour-close" id="btn-tour-close" title="Yopish">×</button>
+    </div>
+    <div class="tour-title" id="tour-title">Yerosti majmuasiga kirish</div>
+    <div class="tour-desc" id="tour-desc"></div>
+    <div class="tour-nav">
+      <button id="btn-tour-prev">← Oldingi</button>
+      <button id="btn-tour-next">Keyingi →</button>
+    </div>
+  </div>
+
+  <!-- Corner Mini-Map -->
+  <div id="minimap-card" title="Katta xaritani ochish uchun bosing">
+    <div id="minimap-header">
+      <span>Xarita</span>
+      <span>Kattalashtirish ⤢</span>
+    </div>
+    <canvas id="minimap-canvas" width="256" height="256"></canvas>
+  </div>
+
+  <!-- Mobile Controls -->
+  <div id="mobile-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="mobile-action-btns">
+      <button class="mob-btn" id="mob-interact">E • Ochish/Yoqish</button>
+      <button class="mob-btn" id="mob-jump-map">🗺️ Xarita</button>
+    </div>
+  </div>
+
+  <!-- Historical Information Modal -->
+  <div class="modal-backdrop" id="info-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">Tarixiy Ma’lumotlar (8-sinf uchun)</div>
+        <button class="modal-close" data-close="info-modal">×</button>
+      </div>
+      <div class="info-tabs" id="info-tabs"></div>
+      <div class="info-body" id="info-body"></div>
+    </div>
+  </div>
+
+  <!-- Full Map Modal -->
+  <div class="modal-backdrop" id="map-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">Yerosti Majmuasi Xaritasi</div>
+        <button class="modal-close" data-close="map-modal">×</button>
+      </div>
+      <div class="fullmap-layout">
+        <canvas id="fullmap-canvas" width="512" height="512"></canvas>
+        <div>
+          <div class="legend-list">
+            <div class="legend-item"><span class="swatch" style="background:#66b56d"></span> Kirish zinapoyasi</div>
+            <div class="legend-item"><span class="swatch" style="background:#e8ba54"></span> Chiqish zinapoyasi</div>
+            <div class="legend-item"><span class="swatch" style="background:#8a7f70"></span> Tosh tunnel</div>
+            <div class="legend-item"><span class="swatch" style="background:#a36443"></span> G‘isht / tor yo‘lak</div>
+            <div class="legend-item"><span class="swatch" style="background:#c4a168"></span> Katta markaziy zal</div>
+            <div class="legend-item"><span class="swatch" style="background:#3e8ca8"></span> Yerosti suv kanali</div>
+            <div class="legend-item"><span class="swatch" style="background:#7cc6d6"></span> Shamollatish qudug‘i</div>
+            <div class="legend-item"><span class="swatch" style="background:#8b5a2b"></span> Yog‘och eshik (interaktiv)</div>
+            <div class="legend-item"><span class="swatch" style="background:#ff5544;border-radius:50%"></span> Sizning joyingiz</div>
+          </div>
+          <div class="teleport-list" id="teleport-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Object Inspection Modal -->
+  <div class="modal-backdrop" id="obj-modal">
+    <div class="modal-box" style="max-width:480px">
+      <div class="modal-head">
+        <div class="modal-title" id="obj-modal-title">Obyekt</div>
+        <button class="modal-close" data-close="obj-modal">×</button>
+      </div>
+      <div class="info-body" id="obj-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. MAP BLUEPRINT (16 x 16 grid, each cell = 4m x 4m)
+    // =========================================================================
+    // 0: solid earth/rock
+    // 1: stone tunnel
+    // 2: brick corridor
+    // 3: grand central hall
+    // 4: narrow brick passage
+    // 5: underground water canal corridor
+    // 6: ventilation shaft room
+    // 7: entrance stairs
+    // 8: exit stairs
+    // 9: side study/museum chamber
+    const CELL = 4;
+    const GRID_SIZE = 16;
+
+    const MAP_DATA = [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // 0
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // 1
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0], // 2 Exit stairs top
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0], // 3 Exit landing
+      [0,0,5,5,5,5,5,6,5,5,5,5,5,1,0,0], // 4 Water canal + Vent shaft + East turn
+      [0,0,1,0,0,0,0,6,0,0,0,4,4,4,0,0], // 5 West tunnel, Vent south, Narrow brick
+      [0,0,1,0,0,0,0,2,0,0,0,4,0,0,0,0], // 6 Brick link to hall
+      [0,0,1,0,0,0,3,3,3,0,0,4,9,9,0,0], // 7 Hall + Narrow + Side chamber
+      [0,0,1,0,0,0,3,3,3,2,2,4,0,0,0,0], // 8 Hall + East brick passage
+      [0,0,1,1,1,2,3,3,3,0,0,0,0,0,0,0], // 9 Main stone tunnel to Hall
+      [0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0], // 10
+      [0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0], // 11
+      [0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0], // 12 Entry landing
+      [0,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0], // 13 Entry stairs
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], // 14
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]  // 15
+    ];
+
+    function gridToWorld(col, row) {
+      return {
+        x: (col - GRID_SIZE / 2 + 0.5) * CELL,
+        z: (row - GRID_SIZE / 2 + 0.5) * CELL
+      };
+    }
+
+    function worldToGrid(x, z) {
+      return {
+        col: Math.floor(x / CELL + GRID_SIZE / 2),
+        row: Math.floor(z / CELL + GRID_SIZE / 2)
+      };
+    }
+
+    function getCell(col, row) {
+      if (col < 0 || row < 0 || col >= GRID_SIZE || row >= GRID_SIZE) return 0;
+      return MAP_DATA[row][col];
+    }
+
+    function isWalkable(col, row) {
+      return getCell(col, row) !== 0;
+    }
+
+    // 7 Guided Tour Stops (matches user prompt exactly)
+    const TOUR_STOPS = [
+      {
+        id: 1,
+        col: 2, row: 12,
+        yaw: 0,
+        title: 'Yerosti majmuasiga kirish',
+        short: 'Kirish zinapoyasi',
+        desc: 'Tosh zinapoyalar yer yuzasidan yerosti yo‘laklariga tushish uchun xizmat qilgan. Bunday kirish qismlari yomg‘ir suvi kirmasligi uchun qiya va arkali qilib qurilgan.'
+      },
+      {
+        id: 2,
+        col: 2, row: 9,
+        yaw: -Math.PI / 2,
+        title: 'Asosiy tunnel',
+        short: 'Asosiy tosh tunnel',
+        desc: 'Bu keng tosh tunnel barcha yo‘laklarni bog‘laydi. Shiftdagi tosh arkalar yuqoridagi tuproq bosimini devorlarga teng taqsimlab, qulashdan saqlagan.'
+      },
+      {
+        id: 3,
+        col: 7, row: 8,
+        yaw: 0,
+        title: 'Birinchi katta xona',
+        short: 'Katta markaziy zal',
+        desc: 'Markaziy zal baland gumbazsimon shift va to‘rtta mustahkam tosh ustun bilan mustahkamlangan. Tarixiy inshootlarda bunday xonalar suv yig‘ish, saqlash yoki odamlar to‘planishi uchun foydalanilgan.'
+      },
+      {
+        id: 4,
+        col: 11, row: 7,
+        yaw: Math.PI,
+        title: 'Tor yo‘laklar',
+        short: 'Tor g‘isht yo‘lak',
+        desc: 'Pishgan g‘ishtdan terilgan tor yo‘laklar kam material sarflab uzoq masofaga yerosti yo‘lini cho‘zish imkonini bergan. Har bir burilish inshoot mustahkamligini oshirgan.'
+      },
+      {
+        id: 5,
+        col: 7, row: 4,
+        yaw: 0,
+        title: 'Shamollatish qudug‘i',
+        short: 'Shamollatish qudug‘i',
+        desc: 'Bu vertikal quduq yerosti havosini yangilab turish va tabiiy yorug‘lik kiritish vazifasini bajargan. Qadimgi korizlarda ham xuddi shunday quduqlar tozalash va shamollatish uchun qazilgan.'
+      },
+      {
+        id: 6,
+        col: 4, row: 4,
+        yaw: -Math.PI / 2,
+        title: 'Yerosti suv kanali',
+        short: 'Suv kanali',
+        desc: 'O‘rta Osiyoning issiq va qurg‘oqchil iqlimida suv bug‘lanib ketmasligi uchun yerosti kanallari (korizlar) qurilgan. Ular suvni manbadan aholi yashash joylarigacha yetkazgan.'
+      },
+      {
+        id: 7,
+        col: 13, row: 3,
+        yaw: 0,
+        title: 'Chiqish zinapoyasi',
+        short: 'Chiqish zinapoyasi',
+        desc: 'Ekskursiyaning so‘nggi nuqtasi — yer yuzasiga olib chiquvchi zinapoya. Yuqoridagi yorug‘lik teshigi yo‘lakni yoritadi va toza havo almashinuvini ta’minlaydi.'
+      }
+    ];
+
+    // Historical Info Tabs (strictly period-separated, verified facts)
+    const HISTORY_TOPICS = [
+      {
+        id: 'purpose',
+        tab: 'Qurilish maqsadi',
+        title: 'Qadimda yerosti yo‘llari nima maqsadda qurilgan?',
+        html: `
+          <p>Qadimgi dunyoda yerosti yo‘llari va inshootlari tasodifan emas, balki aniq hayotiy ehtiyojlar asosida barpo etilgan. Asosiy maqsadlar — suvni uzoq masofaga yetkazish, qishloq va shaharlarda suvni salqin saqlash, issiq iqlimdan himoyalanish hamda ibodat va osoyishta yashash xonalarini yaratish bo‘lgan.</p>
+          <div class="info-callout"><strong>Muhim tarixiy eslatma:</strong> Xalq orasida uchraydigan "hamma shaharni bog‘lovchi sirli yashirin tunnellar" haqidagi rivoyatlar arxeologik dalillar bilan tasdiqlanmagan. Tarixda asosan aniq xo‘jalik, suv ta’minoti yoki diniy vazifani bajargan inshootlar isbotlangan.</div>
+          <div class="info-grid">
+            <div class="info-mini-card"><strong>Suv ta’minoti</strong><span>Issiq iqlimda suv bug‘lanishini kamaytirish uchun yerosti kanallari (korizlar) qazilgan.</span></div>
+            <div class="info-mini-card"><strong>Suv saqlash</strong><span>Gumbazli sardobalarda karvonlar va aholi uchun toza ichimlik suvi salqin holda saqlangan.</span></div>
+            <div class="info-mini-card"><strong>G‘or ibodatxonalari</strong><span>Ayrim davrlarda yumshoq qoyatosh va loy tepaliklarda monastir va hujralar o‘yilgan.</span></div>
+          </div>
+        `
+      },
+      {
+        id: 'functions',
+        tab: 'Vazifalari',
+        title: 'Yerosti tunnellarining asosiy vazifalari',
+        html: `
+          <p>Yerosti majmualari tuzilishiga ko‘ra turli vazifalarni bajargan. Har bir tarixiy davr va hududda bu inshootlar o‘ziga xos arxitektura bilan qurilgan.</p>
+          <div class="info-grid">
+            <div class="info-mini-card"><strong>1. Gidrotexnik (Suv o‘tkazish)</strong><span>Yerosti sizot suvlarini qiyalik bo‘ylab tabiiy oqim bilan dalalar va aholi punktlariga yetkazish.</span></div>
+            <div class="info-mini-card"><strong>2. Drenaj va oqova</strong><span>Shahar hududidan ortiqcha yomg‘ir va yerosti suvlarini chiqarib yuborish.</span></div>
+            <div class="info-mini-card"><strong>3. Saqlash (Xona va ombor)</strong><span>Yerosti harorati yil davomida barqaror bo‘lgani uchun oziq-ovqat va suvni salqin saqlash.</span></div>
+            <div class="info-mini-card"><strong>4. Madaniy va diniy</strong><span>Tinch, salqin va yorug‘likdan ajralgan g‘or xonalarida ibodat qilish va ilm bilan shug‘ullanish.</span></div>
+          </div>
+        `
+      },
+      {
+        id: 'ventilation',
+        tab: 'Shamollatish',
+        title: 'Shamollatish quduqlari qanday ishlagan?',
+        html: `
+          <p>Chuquq yerosti yo‘laklarida havo aylanishi bo‘lmasa, kislorod kamayib, namlik oshib ketadi. Shu sababli qadimgi me’morlar ma’lum masofada yer yuzasiga chiquvchi vertikal <strong>shamollatish quduqlari</strong>ni qaziganlar.</p>
+          <p>Bunday quduqlar bir vaqtning o‘zida uchta muhim vazifani bajargan:</p>
+          <div class="info-grid">
+            <div class="info-mini-card"><strong>Toza havo</strong><span>Yer yuzasidagi havo oqimi va harorat farqi tufayli ichkarida tabiiy aylanish hosil bo‘lgan.</span></div>
+            <div class="info-mini-card"><strong>Yorug‘lik</strong><span>Kunduzgi quyosh nuri vertikal shaxta orqali yerosti zaliga tushib, yo‘lni yoritgan.</span></div>
+            <div class="info-mini-card"><strong>Tozalash va qurilish</strong><span>Korizlarni qazishda tuproqni tashqariga chiqarish va keyinchalik kanalni tozalash uchun ishlatilgan.</span></div>
+          </div>
+        `
+      },
+      {
+        id: 'water',
+        tab: 'Suv kanallari',
+        title: 'Suv kanallari, koriz va sardobalar',
+        html: `
+          <p>O‘rta Osiyoning qurg‘oqchil hududlarida suv eng qimmatli boylik bo‘lgan. Shuning uchun qadimgi ustalar suvni yer yuzasida emas, yer ostida saqlash va o‘tkazish texnologiyasini yaratganlar.</p>
+          <div class="info-callout"><strong>Koriz</strong> — tog‘ etaklaridagi yerosti suvlarini bir qator quduqlar va yerosti lahimi (tunneli) orqali tabiiy qiyalik bilan sug‘oriladigan yerlarga olib chiquvchi qadimiy inshoot.</div>
+          <div class="info-callout"><strong>Sardoba</strong> — XII–XVI asrlarda Buyuk Ipak yo‘li bo‘ylab qurilgan gumbazli suv omborlari. Ular ko‘pincha yerosti kanallari va quduqlar orqali suv bilan to‘ldirilgan va karvonlarga toza suv manbai bo‘lib xizmat qilgan.</div>
+        `
+      },
+      {
+        id: 'construction',
+        tab: 'Qurilish usullari',
+        title: 'Yerosti yo‘llarining qurilish usullari',
+        html: `
+          <p>Qadimgi muhandislar tuproq bosimi va namlikka chidamli konstruksiyalardan foydalanishgan:</p>
+          <div class="info-grid">
+            <div class="info-mini-card"><strong>Arkali (gumbazsimon) shift</strong><span>Tosh yoki g‘ishtlarni yarim doira shaklida terish orqali yuqoridagi og‘ir tuproq bosimi yon devorlarga o‘tkazilgan.</span></div>
+            <div class="info-mini-card"><strong>Pishgan g‘isht va ohak qorishmasi</strong><span>Namlikka chidamli g‘isht va maxsus suv o‘tkazmaydigan qorishma (qir/ganch) ishlatilgan.</span></div>
+            <div class="info-mini-card"><strong>Tosh ustunlar</strong><span>Keng xonalarda shiftning markaziy qismini ko‘tarib turish uchun mustahkam ustunlar o‘rnatilgan.</span></div>
+            <div class="info-mini-card"><strong>Qiyalikni o‘lchash</strong><span>Suv kanallarida suv to‘xtab qolmasligi yoki devorni yuvib ketmasligi uchun juda aniq nishablik saqlangan.</span></div>
+          </div>
+        `
+      },
+      {
+        id: 'uzbekistan',
+        tab: 'O‘zbekistondagi yodgorliklar',
+        title: 'O‘zbekiston hududidagi tarixiy yerosti inshootlari',
+        html: `
+          <p>Turli tarixiy davrlarga oid bu inshootlar bir-biridan maqsadi va qurilish uslubi bilan farq qiladi — ularni bitta davrga aralashtirmaslik muhim:</p>
+          <div class="info-grid">
+            <div class="info-mini-card"><strong>Qoratepa (Termiz, mil. I–III asrlar)</strong><span>Kushonlar davriga oid budda g‘or ibodatxonalar majmuasi. Tabiiy yumshoq loy tepaliklarda o‘yilgan hujralar va o‘tish yo‘llaridan iborat.</span></div>
+            <div class="info-mini-card"><strong>Sardobalar (XII–XVI asrlar)</strong><span>Jizzax, Surxondaryo va boshqa hududlarda Buyuk Ipak yo‘li bo‘ylab qurilgan gumbazli suv omborlari. Ular yerosti kanallari orqali suv bilan to‘ldirilgan.</span></div>
+            <div class="info-mini-card"><strong>Nurota korizlari (Navoiy viloyati)</strong><span>Qadimiy yerosti sug‘orish tizimi. Masalan, "Maston" korizining 280 ta qudug‘i bo‘lib, bosh qudug‘i chuqurligi 14 m, yerosti lahimi uzunligi 3 km ni tashkil etgan.</span></div>
+          </div>
+        `
+      }
+    ];
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES (zero external files, fast & realistic)
+    // =========================================================================
+    function createNoiseCanvas(w, h, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      return c;
+    }
+
+    function makeTexture(canvas, repeatX = 1, repeatY = 1) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // 1. Stone Wall texture (with subtle dampness near bottom)
+    const stoneWallCanvas = createNoiseCanvas(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#473e34';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 8;
+      const rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        const cols = 4;
+        const offset = (r % 2) * (w / cols / 2);
+        for (let c = -1; c <= cols; c++) {
+          const bw = w / cols;
+          const x = c * bw + offset;
+          const y = r * rh;
+          const shade = 78 + Math.floor(Math.sin(r * 12.9 + c * 7.3) * 16 + Math.random() * 14);
+          const warm = shade + 14;
+          const cool = shade - 10;
+          ctx.fillStyle = `rgb(${warm}, ${shade + 4}, ${cool})`;
+          ctx.fillRect(x + 3, y + 3, bw - 6, rh - 6);
+          // highlight bevel
+          ctx.fillStyle = 'rgba(255,240,210,0.08)';
+          ctx.fillRect(x + 3, y + 3, bw - 6, 5);
+          // shadow bevel
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(x + 3, y + rh - 8, bw - 6, 5);
+        }
+      }
+      // Speckle grain
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,245,220,0.05)' : 'rgba(10,8,5,0.08)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      // Moisture gradient at bottom
+      const grad = ctx.createLinearGradient(0, h * 0.62, 0, h);
+      grad.addColorStop(0, 'rgba(20, 32, 30, 0)');
+      grad.addColorStop(1, 'rgba(14, 24, 22, 0.42)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, h * 0.62, w, h * 0.38);
+    });
+
+    // 2. Brick Wall texture (warm ancient baked clay)
+    const brickWallCanvas = createNoiseCanvas(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#4e3c2f';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 14;
+      const cols = 6;
+      const rh = h / rows;
+      const bw = w / cols;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (bw / 2);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * bw + off;
+          const y = r * rh;
+          const red = 122 + Math.floor(Math.random() * 34);
+          const grn = 74 + Math.floor(Math.random() * 20);
+          const blu = 48 + Math.floor(Math.random() * 14);
+          ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+          ctx.fillRect(x + 2, y + 2, bw - 4, rh - 4);
+          ctx.fillStyle = 'rgba(255,220,180,0.06)';
+          ctx.fillRect(x + 2, y + 2, bw - 4, 4);
+        }
+      }
+      const grad = ctx.createLinearGradient(0, h * 0.68, 0, h);
+      grad.addColorStop(0, 'rgba(15, 22, 20, 0)');
+      grad.addColorStop(1, 'rgba(10, 18, 16, 0.38)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, h * 0.68, w, h * 0.32);
+    });
+
+    // 3. Stone Floor texture
+    const floorCanvas = createNoiseCanvas(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#2d261f';
+      ctx.fillRect(0, 0, w, h);
+      const n = 4;
+      const s = w / n;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = 64 + Math.floor(Math.random() * 22);
+          ctx.fillStyle = `rgb(${v + 12}, ${v + 4}, ${v - 8})`;
+          ctx.fillRect(c * s + 3, r * s + 3, s - 6, s - 6);
+          ctx.strokeStyle = 'rgba(255,235,195,0.05)';
+          ctx.strokeRect(c * s + 5, r * s + 5, s - 10, s - 10);
+        }
+      }
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,205,0.04)' : 'rgba(0,0,0,0.09)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+      }
+    });
+
+    // 4. Wood Door texture
+    const woodCanvas = createNoiseCanvas(256, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#4a2e19';
+      ctx.fillRect(0, 0, w, h);
+      const planks = 5;
+      const pw = w / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = 65 + Math.floor(Math.random() * 20);
+        ctx.fillStyle = `rgb(${shade + 22}, ${shade - 4}, ${shade - 26})`;
+        ctx.fillRect(i * pw + 2, 0, pw - 4, h);
+        for (let g = 0; g < 38; g++) {
+          ctx.fillStyle = 'rgba(20,10,4,0.16)';
+          ctx.fillRect(i * pw + 4 + Math.random() * (pw - 8), Math.random() * h, 2, 40 + Math.random() * 90);
+        }
+      }
+      // Horizontal iron straps
+      [86, 256, 424].forEach(y => {
+        ctx.fillStyle = '#2d2d30';
+        ctx.fillRect(0, y, w, 22);
+        for (let r = 18; r < w; r += 44) {
+          ctx.fillStyle = '#55555b';
+          ctx.beginPath();
+          ctx.arc(r, y + 11, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    });
+
+    // 5. Animated Water texture
+    const waterCanvas = createNoiseCanvas(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#1d586e';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 120; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const rw = 24 + Math.random() * 48;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 215, 235, 0.18)' : 'rgba(15, 42, 58, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, rw, 5 + Math.random() * 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // 6. Soft Glow Sprite for flames
+    const glowCanvas = createNoiseCanvas(128, 128, (ctx, w, h) => {
+      const grad = ctx.createRadialGradient(w/2, h/2, 4, w/2, h/2, w/2);
+      grad.addColorStop(0, 'rgba(255, 240, 180, 1)');
+      grad.addColorStop(0.35, 'rgba(255, 165, 60, 0.72)');
+      grad.addColorStop(0.7, 'rgba(210, 85, 20, 0.2)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    });
+
+    const texStone = makeTexture(stoneWallCanvas, 1, 1);
+    const texStoneBump = makeTexture(stoneWallCanvas, 1, 1);
+    const texBrick = makeTexture(brickWallCanvas, 1, 1);
+    const texFloor = makeTexture(floorCanvas, 1, 1);
+    const texWood = makeTexture(woodCanvas, 1, 1);
+    const texWater = makeTexture(waterCanvas, 5, 1);
+    const texGlow = new THREE.CanvasTexture(glowCanvas);
+
+    // Shared materials (performance friendly)
+    const matStoneWall = new THREE.MeshStandardMaterial({
+      map: texStone,
+      color: 0xd8c8b2,
+      roughness: 0.86,
+      metalness: 0.04,
+      emissive: 0x261e16,
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide
+    });
+    const matBrickWall = new THREE.MeshStandardMaterial({
+      map: texBrick,
+      color: 0xdfb999,
+      roughness: 0.88,
+      metalness: 0.03,
+      emissive: 0x2c1b12,
+      emissiveIntensity: 0.32,
+      side: THREE.DoubleSide
+    });
+    const matFloor = new THREE.MeshStandardMaterial({
+      map: texFloor,
+      color: 0xd2c3ae,
+      roughness: 0.82,
+      metalness: 0.05,
+      emissive: 0x1e1812,
+      emissiveIntensity: 0.3,
+      side: THREE.DoubleSide
+    });
+    const matCeiling = new THREE.MeshStandardMaterial({
+      map: texStone,
+      color: 0xb7a690,
+      roughness: 0.92,
+      metalness: 0.02,
+      emissive: 0x1c150f,
+      emissiveIntensity: 0.28,
+      side: THREE.DoubleSide
+    });
+    const matTrim = new THREE.MeshStandardMaterial({
+      color: 0x8e7c66,
+      roughness: 0.8,
+      metalness: 0.08
+    });
+    const matPillar = new THREE.MeshStandardMaterial({
+      map: texStone,
+      color: 0xb7a58d,
+      roughness: 0.78,
+      metalness: 0.06
+    });
+    const matWood = new THREE.MeshStandardMaterial({
+      map: texWood,
+      roughness: 0.82,
+      metalness: 0.12
+    });
+    const matIron = new THREE.MeshStandardMaterial({
+      color: 0x2c2b2f,
+      roughness: 0.55,
+      metalness: 0.72
+    });
+    const matWater = new THREE.MeshStandardMaterial({
+      map: texWater,
+      color: 0x4ba9c9,
+      transparent: true,
+      opacity: 0.82,
+      roughness: 0.14,
+      metalness: 0.35,
+      emissive: 0x0d2b38,
+      emissiveIntensity: 0.45
+    });
+    const matBrass = new THREE.MeshStandardMaterial({
+      color: 0xd9a84e,
+      roughness: 0.35,
+      metalness: 0.78
+    });
+
+    // =========================================================================
+    // 3. THREE.JS SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1f1912);
+    scene.fog = new THREE.FogExp2(0x1f1912, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 180);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.LinearToneMapping;
+    renderer.toneMappingExposure = 1.32;
+    container.appendChild(renderer.domElement);
+
+    // Bright, atmospheric lighting so every tunnel, room, arch & wall is clearly visible
+    const ambientLight = new THREE.AmbientLight(0xdcc6a3, 0.72);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xf6e2bf, 0x6f5940, 1.3);
+    scene.add(hemiLight);
+
+    const orbitDirLight = new THREE.DirectionalLight(0xffe9c2, 0.9);
+    orbitDirLight.position.set(22, 42, 18);
+    scene.add(orbitDirLight);
+
+    // Personal warm torch/headlamp light attached to camera (always lights what's ahead)
+    const playerLight = new THREE.PointLight(0xffdaa3, 2.2, 24, 1.0);
+    playerLight.position.set(0, 0.2, 0);
+    camera.add(playerLight);
+    scene.add(camera);
+
+    // Groups
+    const worldGroup = new THREE.Group();
+    const ceilingGroup = new THREE.Group(); // hidden in Orbit Cutaway mode!
+    scene.add(worldGroup);
+    scene.add(ceilingGroup);
+
+    // Interactive registries
+    const interactables = [];
+    const doors = [];        // { id, col, row, axis: 'x'|'z', open, targetAngle, pivot, boxMin/Max }
+    const lanterns = [];     // { id, on, light, flame, sprite, baseIntensity }
+    const pillars = [];      // { x, z, r }
+    const waterDroplets = [];
+    const waterRipples = [];
+    let playerMarker = null;
+
+    // Helper for registering inspectable meshes
+    function tagInspectable(mesh, data) {
+      mesh.userData.interact = data;
+      interactables.push(mesh);
+    }
+
+    // =========================================================================
+    // 4. BUILD 3D UNDERGROUND COMPLEX
+    // =========================================================================
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+
+    function setProgress(pct, msg) {
+      progressBar.style.width = pct + '%';
+      progressText.textContent = msg;
+    }
+
+    // Reusable geometries
+    const geoFloor = new THREE.PlaneGeometry(CELL, CELL);
+    geoFloor.rotateX(-Math.PI / 2);
+
+    const geoWallNS = new THREE.BoxGeometry(CELL, 4.0, 0.45);
+    const geoWallEW = new THREE.BoxGeometry(0.45, 4.0, CELL);
+    const geoWallTallNS = new THREE.BoxGeometry(CELL, 6.4, 0.45);
+    const geoWallTallEW = new THREE.BoxGeometry(0.45, 6.4, CELL);
+
+    const geoArchPillar = new THREE.BoxGeometry(0.42, 3.2, 0.42);
+    const geoArchTop = new THREE.TorusGeometry(1.75, 0.24, 8, 16, Math.PI);
+
+    function addArch(x, z, rotY, isTall = false) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = rotY;
+      const h = isTall ? 4.8 : 2.85;
+      const left = new THREE.Mesh(geoArchPillar, matTrim);
+      left.position.set(-1.72, h / 2, 0);
+      left.scale.y = h / 3.2;
+      const right = left.clone();
+      right.position.x = 1.72;
+      const ring = new THREE.Mesh(geoArchTop, matTrim);
+      ring.position.set(0, h - 0.1, 0);
+      ring.scale.set(1.0, 0.58, 1.15);
+      // Keystone
+      const key = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.46, 0.56), matPillar);
+      key.position.set(0, h + 0.92, 0);
+      g.add(left, right, ring, key);
+      worldGroup.add(g);
+      tagInspectable(ring, {
+        type: 'info',
+        title: 'Tosh arka',
+        text: 'Tosh arkalar yuqoridagi og‘ir tuproq bosimini yon devorlarga teng taqsimlaydi. Bu usul qadimgi tunnellar va sardobalarning yuzlab yillar davomida qulamasdan turishini ta’minlagan.'
+      });
+    }
+
+    function addLantern(id, x, y, z, wallDirX, wallDirZ, defaultOn = true) {
+      const group = new THREE.Group();
+      group.position.set(x + wallDirX * 1.56, y, z + wallDirZ * 1.56);
+
+      // Bracket
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.36), matIron);
+      bracket.rotation.y = Math.atan2(-wallDirX, -wallDirZ);
+      group.add(bracket);
+
+      // Cup / Bowl
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.08, 0.22, 8), matBrass);
+      cup.position.set(-wallDirX * 0.14, -0.04, -wallDirZ * 0.14);
+      group.add(cup);
+
+      // Flame cone
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 7), flameMat);
+      flame.position.set(-wallDirX * 0.14, 0.18, -wallDirZ * 0.14);
+      group.add(flame);
+
+      // Sprite glow
+      const spriteMat = new THREE.SpriteMaterial({
+        map: texGlow,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(1.15, 1.15, 1);
+      sprite.position.copy(flame.position);
+      group.add(sprite);
+
+      // Warm PointLight only on key lanterns (keeps WebGL shader lightweight & fast on all devices)
+      let light = null;
+      const numId = parseInt(String(id).replace(/\D/g, ''), 10) || 0;
+      if (numId % 3 === 1 && lanterns.length < 18) {
+        light = new THREE.PointLight(0xffb866, defaultOn ? 1.9 : 0, 18, 1.1);
+        light.position.set(-wallDirX * 0.35, 0.24, -wallDirZ * 0.35);
+        group.add(light);
+      }
+
+      worldGroup.add(group);
+
+      const obj = {
+        id,
+        on: defaultOn,
+        light,
+        flame,
+        sprite,
+        baseIntensity: 1.85,
+        phase: Math.random() * Math.PI * 2
+      };
+      lanterns.push(obj);
+
+      const hit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.copy(flame.position);
+      group.add(hit);
+      tagInspectable(hit, { type: 'lantern', lantern: obj, label: 'Chiroqni yoqish / o‘chirish' });
+      tagInspectable(cup, { type: 'lantern', lantern: obj, label: 'Chiroqni yoqish / o‘chirish' });
+    }
+
+    function addDoor(id, col, row, orientation, label) {
+      // orientation: 'NS' (blocks moving north-south, wall along X) or 'EW' (blocks moving east-west, wall along Z)
+      const pos = gridToWorld(col, row);
+      const group = new THREE.Group();
+      group.position.set(pos.x, 0, pos.z);
+      if (orientation === 'EW') group.rotation.y = Math.PI / 2;
+
+      // Stone frame pieces around the door opening
+      const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.8, 0.48), matTrim);
+      frameL.position.set(-1.58, 1.9, 0);
+      const frameR = frameL.clone();
+      frameR.position.x = 1.58;
+      const frameT = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.15, 0.48), matTrim);
+      frameT.position.set(0, 3.25, 0);
+      group.add(frameL, frameR, frameT);
+
+      // Hinge pivot on left side of doorway
+      const pivot = new THREE.Group();
+      pivot.position.set(-1.12, 0, 0);
+
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.24, 2.75, 0.16), matWood);
+      leaf.position.set(1.12, 1.375, 0);
+      leaf.castShadow = true;
+      leaf.receiveShadow = true;
+      pivot.add(leaf);
+
+      // Brass ring handle
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 12), matBrass);
+      ring.position.set(1.88, 1.25, 0.11);
+      pivot.add(ring);
+      const ringB = ring.clone();
+      ringB.position.z = -0.11;
+      pivot.add(ringB);
+
+      group.add(pivot);
+      worldGroup.add(group);
+
+      const door = {
+        id,
+        label,
+        col,
+        row,
+        x: pos.x,
+        z: pos.z,
+        orientation,
+        open: false,
+        angle: 0,
+        targetAngle: 0,
+        pivot
+      };
+      doors.push(door);
+
+      tagInspectable(leaf, { type: 'door', door, label: `${label} (ochish/yopish)` });
+      tagInspectable(ring, { type: 'door', door, label: `${label} (ochish/yopish)` });
+    }
+
+    function addStairs(col, row, direction, isExit) {
+      // direction: 'south' (rises going +Z, entrance), 'north' (rises going -Z, exit)
+      const pos = gridToWorld(col, row);
+      const group = new THREE.Group();
+      group.position.set(pos.x, 0, pos.z);
+      if (direction === 'north') group.rotation.y = Math.PI;
+
+      const steps = 10;
+      const stepW = 3.2;
+      const stepH = 0.28;
+      const stepD = CELL / steps;
+
+      for (let i = 0; i < steps; i++) {
+        const h = (i + 1) * stepH;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(stepW, h, stepD + 0.02), matPillar);
+        m.position.set(0, h / 2, -CELL / 2 + stepD * (i + 0.5));
+        m.receiveShadow = true;
+        group.add(m);
+      }
+
+      // Side curbs / balustrades
+      const curbL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.0, CELL), matTrim);
+      curbL.position.set(-1.76, 1.5, 0);
+      const curbR = curbL.clone();
+      curbR.position.x = 1.76;
+      group.add(curbL, curbR);
+
+      // Daylight opening glow at top
+      const skyMat = new THREE.MeshBasicMaterial({
+        color: isExit ? 0xffeab8 : 0xdbeeff,
+        side: THREE.DoubleSide
+      });
+      const skyPanel = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.1), skyMat);
+      skyPanel.position.set(0, 3.2, CELL / 2 - 0.15);
+      group.add(skyPanel);
+
+      const stairLight = new THREE.PointLight(isExit ? 0xffe2a0 : 0xcce6ff, 2.2, 16, 1.5);
+      stairLight.position.set(0, 3.6, CELL / 2 - 0.8);
+      group.add(stairLight);
+
+      worldGroup.add(group);
+      tagInspectable(skyPanel, {
+        type: 'info',
+        title: isExit ? 'Chiqish zinapoyasi' : 'Kirish zinapoyasi',
+        text: isExit
+          ? 'Yerosti yo‘laklaridan yer yuzasiga olib chiquvchi zinapoya. Yuqori teshikdan tabiiy yorug‘lik va toza havo kiradi.'
+          : 'Qadimgi yerosti inshootlariga kirish zinapoyalari suv toshqini va yomg‘ir oqimidan himoyalangan baland ostonali qilib qurilgan.'
+      });
+    }
+
+    function addVentShaft(col, row) {
+      const pos = gridToWorld(col, row);
+      const shaftH = 12;
+      const g = new THREE.Group();
+      g.position.set(pos.x, 0, pos.z);
+
+      // Stone chimney walls above ceiling
+      const shaftMat = matStoneWall.clone();
+      shaftMat.side = THREE.DoubleSide;
+      const walls = [
+        [0, shaftH/2 + 3.6, -1.9, 3.8, shaftH, 0.35],
+        [0, shaftH/2 + 3.6,  1.9, 3.8, shaftH, 0.35],
+        [-1.9, shaftH/2 + 3.6, 0, 0.35, shaftH, 3.8],
+        [ 1.9, shaftH/2 + 3.6, 0, 0.35, shaftH, 3.8]
+      ];
+      walls.forEach(([x,y,z,w,h,d]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), matStoneWall);
+        m.position.set(x,y,z);
+        ceilingGroup.add(m);
+      });
+
+      // Top skylight plate
+      const topGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 3.4),
+        new THREE.MeshBasicMaterial({ color: 0xcbeeff, side: THREE.DoubleSide })
+      );
+      topGlow.rotation.x = Math.PI / 2;
+      topGlow.position.set(0, 14.5, 0);
+      ceilingGroup.add(topGlow);
+
+      // Iron grate bars
+      for (let i = -1.2; i <= 1.21; i += 0.6) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 6), matIron);
+        bar.rotation.z = Math.PI / 2;
+        bar.position.set(0, 4.4, i);
+        ceilingGroup.add(bar);
+      }
+
+      // Soft daylight beam cone down to floor
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x9bd7f0,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.95, 11, 16, 1, true), beamMat);
+      beam.position.set(0, 5.5, 0);
+      g.add(beam);
+
+      // Daylight floor pool
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(1.85, 24),
+        new THREE.MeshBasicMaterial({ color: 0x8fd2ea, transparent: true, opacity: 0.18, depthWrite: false })
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(0, 0.03, 0);
+      g.add(pool);
+
+      const vLight = new THREE.PointLight(0xa3dcff, 2.1, 16, 1.4);
+      vLight.position.set(0, 5.2, 0);
+      g.add(vLight);
+
+      worldGroup.add(g);
+      tagInspectable(pool, {
+        type: 'info',
+        title: 'Shamollatish qudug‘i',
+        text: 'Vertikal shamollatish qudug‘i yerostiga toza havo va tabiiy yorug‘lik kiritadi. Qadimgi korizlarda quduqlar suv kanalini tozalash va qazishda tuproq chiqarish uchun ham ishlatilgan.'
+      });
+    }
+
+    function addHallPillar(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.55, 1.05), matTrim);
+      base.position.y = 0.275;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 5.3, 12), matPillar);
+      shaft.position.y = 3.2;
+      shaft.castShadow = true;
+      shaft.receiveShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.52, 1.12), matTrim);
+      cap.position.y = 6.08;
+      g.add(base, shaft, cap);
+      worldGroup.add(g);
+      pillars.push({ x, z, r: 0.65 });
+      tagInspectable(shaft, {
+        type: 'info',
+        title: 'Tosh ustun',
+        text: 'Katta markaziy zallarda shiftning markaziy qismini ko‘tarib turish uchun mustahkam tosh ustunlar o‘rnatilgan.'
+      });
+    }
+
+    function addMuseumArtifact(x, z, title, text, colorHex = 0xb97c46) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), matTrim);
+      ped.position.y = 0.45;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.12, 1.22), matPillar);
+      top.position.y = 0.96;
+
+      // Amphora / clay vessel built from LatheGeometry
+      const pts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.18, 0.0),
+        new THREE.Vector2(0.34, 0.28),
+        new THREE.Vector2(0.36, 0.56),
+        new THREE.Vector2(0.16, 0.82),
+        new THREE.Vector2(0.14, 0.96),
+        new THREE.Vector2(0.22, 1.04)
+      ];
+      const vaseMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.55,
+        metalness: 0.08
+      });
+      const vase = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), vaseMat);
+      vase.position.y = 1.02;
+      vase.castShadow = true;
+
+      // Subtle golden plaque
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.05), matBrass);
+      plaque.position.set(0, 0.6, 0.58);
+
+      g.add(ped, top, vase, plaque);
+      worldGroup.add(g);
+      pillars.push({ x, z, r: 0.72 });
+      tagInspectable(vase, { type: 'info', title, text });
+      tagInspectable(ped, { type: 'info', title, text });
+    }
+
+    function addWaterDropletSource(x, z) {
+      const drop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x9de3f7 })
+      );
+      const startY = 3.55;
+      drop.position.set(x, startY - Math.random() * 3.0, z);
+      worldGroup.add(drop);
+      waterDroplets.push({ mesh: drop, x, z, y: drop.position.y, speed: 3.4 + Math.random() * 1.4, startY });
+
+      const ripple = new THREE.Mesh(
+        new THREE.RingGeometry(0.06, 0.11, 16),
+        new THREE.MeshBasicMaterial({ color: 0x9de3f7, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      ripple.rotation.x = -Math.PI / 2;
+      ripple.position.set(x, 0.06, z);
+      worldGroup.add(ripple);
+      waterRipples.push({ mesh: ripple, age: Math.random() });
+    }
+
+    // Build all cells from MAP_DATA
+    function buildWorld() {
+      setProgress(25, 'Devori, shifti va tunnellari qurilmoqda…');
+
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const type = getCell(c, r);
+          if (type === 0) continue;
+
+          const { x, z } = gridToWorld(c, r);
+          const isHall = (type === 3);
+          const isBrick = (type === 2 || type === 4);
+          const wallMat = isBrick ? matBrickWall : matStoneWall;
+          const wallH = isHall ? 6.4 : 4.0;
+          const wNS = isHall ? geoWallTallNS : geoWallNS;
+          const wEW = isHall ? geoWallTallEW : geoWallEW;
+
+          // Floor (except water canal which gets sunken trough + side walkways)
+          if (type === 5) {
+            // Sunken canal bed
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.2, 1.55), matStoneWall);
+            bed.position.set(x, -0.35, z);
+            worldGroup.add(bed);
+
+            // Animated water strip
+            const water = new THREE.Mesh(new THREE.PlaneGeometry(CELL, 1.46), matWater);
+            water.rotation.x = -Math.PI / 2;
+            water.position.set(x, 0.02, z);
+            worldGroup.add(water);
+            tagInspectable(water, {
+              type: 'info',
+              title: 'Yerosti suv kanali (Koriz)',
+              text: 'O‘rta Osiyoda suv bug‘lanib ketmasligi uchun yerosti kanallari qazilgan. Masalan, Nurota (Navoiy viloyati)dagi "Maston" korizi 280 ta quduq va 3 km yerosti lahimiga ega bo‘lgan.'
+            });
+
+            // Side walkways (north & south)
+            const walkN = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.24, 1.28), matFloor);
+            walkN.position.set(x, -0.02, z - 1.36);
+            walkN.receiveShadow = true;
+            const walkS = walkN.clone();
+            walkS.position.z = z + 1.36;
+            worldGroup.add(walkN, walkS);
+
+            // Side curbs
+            const curbN = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.14, 0.16), matTrim);
+            curbN.position.set(x, 0.12, z - 0.78);
+            const curbS = curbN.clone();
+            curbS.position.z = z + 0.78;
+            worldGroup.add(curbN, curbS);
+
+            if (c % 2 === 0) addWaterDropletSource(x, z);
+          } else {
+            const floor = new THREE.Mesh(geoFloor, matFloor);
+            floor.position.set(x, 0, z);
+            floor.receiveShadow = true;
+            worldGroup.add(floor);
+          }
+
+          // Ceiling (placed in ceilingGroup so Orbit mode cuts it away cleanly!)
+          if (!(c === 7 && r === 4) && type !== 7 && type !== 8) {
+            const ceil = new THREE.Mesh(geoFloor, matCeiling);
+            ceil.rotation.x = Math.PI; // flip to face downward
+            ceil.position.set(x, wallH, z);
+            ceilingGroup.add(ceil);
+          }
+
+          // Outer boundary walls where neighboring cell is solid earth (0)
+          if (!isWalkable(c, r - 1)) {
+            const w = new THREE.Mesh(wNS, wallMat);
+            w.position.set(x, wallH / 2, z - CELL / 2);
+            w.receiveShadow = true;
+            worldGroup.add(w);
+          }
+          if (!isWalkable(c, r + 1)) {
+            const w = new THREE.Mesh(wNS, wallMat);
+            w.position.set(x, wallH / 2, z + CELL / 2);
+            w.receiveShadow = true;
+            worldGroup.add(w);
+          }
+          if (!isWalkable(c - 1, r)) {
+            const w = new THREE.Mesh(wEW, wallMat);
+            w.position.set(x - CELL / 2, wallH / 2, z);
+            w.receiveShadow = true;
+            worldGroup.add(w);
+          }
+          if (!isWalkable(c + 1, r)) {
+            const w = new THREE.Mesh(wEW, wallMat);
+            w.position.set(x + CELL / 2, wallH / 2, z);
+            w.receiveShadow = true;
+            worldGroup.add(w);
+          }
+
+          // Narrow passage side-bulks for visual tightness (still easily walkable!)
+          if (type === 4) {
+            if (!isWalkable(c, r - 1) && !isWalkable(c, r + 1)) {
+              const b1 = new THREE.Mesh(new THREE.BoxGeometry(CELL, 3.6, 0.45), matBrickWall);
+              b1.position.set(x, 1.8, z - 1.58);
+              const b2 = b1.clone();
+              b2.position.z = z + 1.58;
+              worldGroup.add(b1, b2);
+            }
+          }
+
+          // Staircases
+          if (type === 7) addStairs(c, r, 'south', false);
+          if (type === 8) addStairs(c, r, 'north', true);
+        }
+      }
+
+      setProgress(55, 'Arkalar, ustunlar va eshiklar o‘rnatilmoqda…');
+
+      // Stone Arches at key junctions
+      addArch(gridToWorld(2, 11).x, gridToWorld(2, 11).z, 0);
+      addArch(gridToWorld(2, 9).x, gridToWorld(2, 9).z, 0);
+      addArch(gridToWorld(4, 9).x, gridToWorld(4, 9).z, Math.PI / 2);
+      addArch(gridToWorld(2, 6).x, gridToWorld(2, 6).z, 0);
+      addArch(gridToWorld(5, 4).x, gridToWorld(5, 4).z, Math.PI / 2);
+      addArch(gridToWorld(9, 4).x, gridToWorld(9, 4).z, Math.PI / 2);
+      addArch(gridToWorld(12, 4).x, gridToWorld(12, 4).z, Math.PI / 2);
+      addArch(gridToWorld(13, 3).x, gridToWorld(13, 3).z, 0);
+
+      // Interactive Wooden Doors connecting passages
+      addDoor('D1', 5, 9, 'EW', 'Markaziy zal eshigi');
+      addDoor('D2', 7, 6, 'NS', 'Shamollatish qudug‘i eshigi');
+      addDoor('D3', 9, 8, 'EW', 'G‘isht yo‘lak eshigi');
+      addDoor('D4', 12, 7, 'EW', 'O‘rganish xonasi eshigi');
+
+      // Ventilation shaft
+      addVentShaft(7, 4);
+
+      // Central Hall Pillars & Artifact Pedestal
+      const hallC = gridToWorld(7, 8);
+      addHallPillar(hallC.x - 3.2, hallC.z - 3.2);
+      addHallPillar(hallC.x + 3.2, hallC.z - 3.2);
+      addHallPillar(hallC.x - 3.2, hallC.z + 3.2);
+      addHallPillar(hallC.x + 3.2, hallC.z + 3.2);
+      addMuseumArtifact(
+        hallC.x, hallC.z,
+        'Qadimgi loy ko‘za (ekspozitsiya)',
+        'Qadimiy shaharlar va yerosti suv omborlarida ichimlik suvini salqin saqlash uchun pishgan loydan yasalgan katta ko‘zalar (xumlar) ishlatilgan.',
+        0xc0824a
+      );
+
+      // Side Chamber artifact
+      const sideC = gridToWorld(13, 7);
+      addMuseumArtifact(
+        sideC.x, sideC.z,
+        'Suv o‘lchash idishi va tarixiy qaydlar',
+        'Koriz va sardobalar suvini adolatli taqsimlash uchun qadimiy suv taqsimlovchilar (miroblar) maxsus o‘lchov usullaridan foydalangan.',
+        0x9f6b43
+      );
+
+      // Central Hall raised ceiling decorative dome ring
+      const domeRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.32, 10, 28), matTrim);
+      domeRing.rotation.x = Math.PI / 2;
+      domeRing.position.set(hallC.x, 6.2, hallC.z);
+      ceilingGroup.add(domeRing);
+
+      setProgress(78, 'Yoritish, mash’alalar va chang zarralari qo‘shilmoqda…');
+
+      // Historical Lanterns / Torches distributed through the whole complex
+      const lanternSpecs = [
+        [2, 12, -1, 0],
+        [2, 10,  1, 0],
+        [3,  9,  0, 1],
+        [2,  7, -1, 0],
+        [3,  4,  0, -1],
+        [6,  4,  0, -1],
+        [8,  4,  0, -1],
+        [11, 4,  0, -1],
+        [7,  8, -1, 0],
+        [7,  8,  1, 0],
+        [6,  7, -1, 0],
+        [8,  9,  1, 0],
+        [10, 8,  0, -1],
+        [11, 6,  1, 0],
+        [13, 5,  1, 0],
+        [13, 7,  0, -1],
+        [13, 3, -1, 0]
+      ];
+      lanternSpecs.forEach(([c, r, dx, dz], i) => {
+        const p = gridToWorld(c, r);
+        addLantern(`L${i+1}`, p.x, 2.35, p.z, dx, dz, true);
+      });
+
+      // Dust motes floating softly through tunnels
+      const dustCount = 420;
+      const dustPos = new Float32Array(dustCount * 3);
+      for (let i = 0; i < dustCount; i++) {
+        dustPos[i * 3]     = (Math.random() - 0.5) * 58;
+        dustPos[i * 3 + 1] = 0.4 + Math.random() * 5.2;
+        dustPos[i * 3 + 2] = (Math.random() - 0.5) * 58;
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      const dustMat = new THREE.PointsMaterial({
+        color: 0xeed9b0,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false
+      });
+      const dustPoints = new THREE.Points(dustGeo, dustMat);
+      dustPoints.name = 'dust';
+      scene.add(dustPoints);
+
+      // Player marker visible only in Orbit mode
+      const pmGroup = new THREE.Group();
+      const pmDot = new THREE.Mesh(
+        new THREE.ConeGeometry(0.65, 1.8, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff5a45 })
+      );
+      pmDot.rotation.x = Math.PI;
+      pmDot.position.y = 4.5;
+      const pmRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 1.1, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffd078, side: THREE.DoubleSide })
+      );
+      pmRing.rotation.x = -Math.PI / 2;
+      pmRing.position.y = 0.2;
+      pmGroup.add(pmDot, pmRing);
+      pmGroup.visible = false;
+      scene.add(pmGroup);
+      playerMarker = pmGroup;
+
+      setProgress(100, 'Tayyor!');
+    }
+
+    // =========================================================================
+    // 5. STATE, CONTROLS & COLLISION
+    // =========================================================================
+    let mode = 'loading'; // 'loading' | 'fps' | 'orbit'
+    const startPos = gridToWorld(2, 12);
+    const player = {
+      x: startPos.x,
+      y: 1.68,
+      z: startPos.z,
+      yaw: 0,      // 0 = looking -Z (North)
+      pitch: 0,
+      radius: 0.56,
+      speed: 5.4,
+      bobPhase: 0
+    };
+
+    const keys = {};
+    let joystickVec = { x: 0, y: 0 };
+    let isPointerLocked = false;
+    let isDraggingLook = false;
+    let lastMouse = { x: 0, y: 0 };
+    let allLightsOn = true;
+    let currentTourIdx = 0;
+    let tourActive = false;
+
+    // Orbit camera state
+    const orbit = {
+      theta: 0.65,
+      phi: 0.88,
+      radius: 56,
+      target: new THREE.Vector3(0, 0.5, 0),
+      dragging: false
+    };
+
+    // Raycaster for interactions
+    const raycaster = new THREE.Raycaster();
+    const centerNDC = new THREE.Vector2(0, 0);
+    let hoveredObj = null;
+
+    // Sound Effects (Web Audio API - zero external files)
+    let audioCtx = null;
+    let audioEnabled = false;
+    let ambientGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        // Soft underground low hum
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = 62;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 120;
+        ambientGain = audioCtx.createGain();
+        ambientGain.gain.value = 0.0;
+        osc.connect(filter);
+        filter.connect(ambientGain);
+        ambientGain.connect(audioCtx.destination);
+        osc.start();
+      } catch (e) {
+        audioCtx = null;
+      }
+    }
+
+    function playTone(freq, dur, vol = 0.05, type = 'triangle') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      initAudio();
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('btn-audio');
+      btn.textContent = audioEnabled ? '🔊' : '🔇';
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (ambientGain && audioCtx) {
+        ambientGain.gain.setTargetAtTime(audioEnabled ? 0.035 : 0.0, audioCtx.currentTime, 0.25);
+      }
+      showToast(audioEnabled ? 'Ovoz yoqildi' : 'Ovoz o‘chirildi');
+    }
+
+    // Check if world coordinate (nx, nz) collides with walls, closed doors, or pillars
+    function canStandAt(nx, nz) {
+      const r = player.radius;
+      // 4 corners of bounding circle
+      const pts = [
+        [nx - r, nz - r],
+        [nx + r, nz - r],
+        [nx - r, nz + r],
+        [nx + r, nz + r]
+      ];
+      for (const [px, pz] of pts) {
+        const g = worldToGrid(px, pz);
+        if (!isWalkable(g.col, g.row)) return false;
+      }
+      // Closed doors
+      for (const d of doors) {
+        if (d.open) continue;
+        if (d.orientation === 'NS') {
+          if (Math.abs(nx - d.x) < 1.65 && Math.abs(nz - d.z) < 0.45 + r) return false;
+        } else {
+          if (Math.abs(nz - d.z) < 1.65 && Math.abs(nx - d.x) < 0.45 + r) return false;
+        }
+      }
+      // Pillars / pedestals
+      for (const p of pillars) {
+        const dx = nx - p.x;
+        const dz = nz - p.z;
+        if (dx * dx + dz * dz < (p.r + r) * (p.r + r)) return false;
+      }
+      return true;
+    }
+
+    function updateCameraHeight() {
+      const g = worldToGrid(player.x, player.z);
+      const cellType = getCell(g.col, g.row);
+      const cellPos = gridToWorld(g.col, g.row);
+      let floorY = 0;
+      if (cellType === 7) {
+        // Entrance stair rises going +Z
+        const t = THREE.MathUtils.clamp((player.z - (cellPos.z - CELL / 2)) / CELL, 0, 1);
+        floorY = t * 2.2;
+      } else if (cellType === 8) {
+        // Exit stair rises going -Z
+        const t = THREE.MathUtils.clamp(((cellPos.z + CELL / 2) - player.z) / CELL, 0, 1);
+        floorY = t * 2.2;
+      }
+      return floorY;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('visible'), 2200);
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      const isFps = (mode === 'fps');
+      document.getElementById('btn-mode-fps').classList.toggle('active', isFps);
+      document.getElementById('btn-mode-orbit').classList.toggle('active', !isFps);
+      document.getElementById('crosshair').style.display = isFps ? 'block' : 'none';
+      document.getElementById('orbit-hint').classList.toggle('visible', !isFps);
+      document.getElementById('fps-banner').classList.toggle('visible', isFps && !isPointerLocked && !isTouchDevice());
+      document.getElementById('mobile-controls').classList.toggle('visible', isFps && isTouchDevice());
+      ceilingGroup.visible = isFps; // Cutaway diorama view in Orbit mode!
+      if (playerMarker) playerMarker.visible = !isFps;
+
+      if (!isFps && document.pointerLockElement) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+      if (!isFps) {
+        scene.fog.density = 0.006;
+        orbitDirLight.intensity = 1.35;
+        hemiLight.intensity = 1.25;
+        playerLight.intensity = 0.8;
+      } else {
+        scene.fog.density = 0.015;
+        orbitDirLight.intensity = 0.9;
+        hemiLight.intensity = 1.3;
+        playerLight.intensity = allLightsOn ? 2.2 : 0.75;
+      }
+    }
+
+    function isTouchDevice() {
+      return ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    }
+
+    function teleportTo(col, row, yaw = 0, label = '') {
+      const p = gridToWorld(col, row);
+      player.x = p.x;
+      player.z = p.z;
+      player.yaw = yaw;
+      player.pitch = 0;
+      if (mode === 'orbit') setMode('fps');
+      if (label) showToast(label);
+    }
+
+    function resetPosition() {
+      teleportTo(2, 12, 0, 'Boshlang‘ich joyga qaytdingiz');
+    }
+
+    // Interact with hovered object or nearest door/lantern
+    function performInteraction(targetData) {
+      if (!targetData) {
+        // Fallback: check nearest door or lantern within 3.2m
+        let best = null;
+        let bestDist = 3.2;
+        for (const d of doors) {
+          const dist = Math.hypot(player.x - d.x, player.z - d.z);
+          if (dist < bestDist) { bestDist = dist; best = { type: 'door', door: d }; }
+        }
+        if (!best) {
+          for (const l of lanterns) {
+            const p = l.flame.getWorldPosition(new THREE.Vector3());
+            const dist = Math.hypot(player.x - p.x, player.z - p.z);
+            if (dist < 2.8) { bestDist = dist; best = { type: 'lantern', lantern: l }; }
+          }
+        }
+        targetData = best;
+      }
+      if (!targetData) return;
+
+      if (targetData.type === 'door') {
+        const d = targetData.door;
+        d.open = !d.open;
+        d.targetAngle = d.open ? -Math.PI * 0.56 : 0;
+        playTone(d.open ? 185 : 145, 0.25, 0.08, 'sawtooth');
+        showToast(`${d.label}: ${d.open ? 'ochildi' : 'yopildi'}`);
+      } else if (targetData.type === 'lantern') {
+        const l = targetData.lantern;
+        l.on = !l.on;
+        l.flame.visible = l.on;
+        l.sprite.visible = l.on;
+        if (l.light) l.light.intensity = l.on ? l.baseIntensity : 0;
+        playTone(l.on ? 440 : 280, 0.14, 0.04, 'sine');
+        showToast(l.on ? 'Chiroq yoqildi' : 'Chiroq o‘chirildi');
+      } else if (targetData.type === 'info') {
+        if (document.pointerLockElement) {
+          try { document.exitPointerLock(); } catch (e) {}
+        }
+        document.getElementById('obj-modal-title').textContent = targetData.title;
+        document.getElementById('obj-modal-body').innerHTML = `<p>${targetData.text}</p>`;
+        document.getElementById('obj-modal').classList.add('open');
+      }
+    }
+
+    function toggleAllLanterns() {
+      allLightsOn = !allLightsOn;
+      lanterns.forEach(l => {
+        l.on = allLightsOn;
+        l.flame.visible = l.on;
+        l.sprite.visible = l.on;
+        if (l.light) l.light.intensity = l.on ? l.baseIntensity : 0;
+      });
+      playerLight.intensity = allLightsOn ? 2.2 : 0.75;
+      document.getElementById('btn-lights').classList.toggle('active', allLightsOn);
+      showToast(allLightsOn ? 'Barcha chiroqlar yoqildi' : 'Chiroqlar pasaytirildi');
+    }
+
+    // =========================================================================
+    // 6. GUIDED VIRTUAL TOUR & ZONE DETECTION
+    // =========================================================================
+    function updateTourUI(idx, jump = false) {
+      currentTourIdx = (idx + TOUR_STOPS.length) % TOUR_STOPS.length;
+      const stop = TOUR_STOPS[currentTourIdx];
+      document.getElementById('tour-step-badge').textContent = `${stop.id} / ${TOUR_STOPS.length} bosqich`;
+      document.getElementById('tour-title').textContent = stop.title;
+      document.getElementById('tour-desc').textContent = stop.desc;
+      document.getElementById('current-zone-label').textContent = `${stop.id}. ${stop.title}`;
+      if (jump) {
+        teleportTo(stop.col, stop.row, stop.yaw, `${stop.id}-bosqich: ${stop.title}`);
+      }
+    }
+
+    function startTour() {
+      tourActive = true;
+      document.getElementById('tour-card').classList.add('visible');
+      document.getElementById('btn-tour').classList.add('active');
+      updateTourUI(0, true);
+    }
+
+    function stopTour() {
+      tourActive = false;
+      document.getElementById('tour-card').classList.remove('visible');
+      document.getElementById('btn-tour').classList.remove('active');
+    }
+
+    function detectCurrentZone() {
+      const g = worldToGrid(player.x, player.z);
+      let nearest = TOUR_STOPS[0];
+      let best = Infinity;
+      for (const s of TOUR_STOPS) {
+        const d = Math.hypot(g.col - s.col, g.row - s.row);
+        if (d < best) { best = d; nearest = s; }
+      }
+      document.getElementById('current-zone-label').textContent = `${nearest.id}. ${nearest.short}`;
+      if (tourActive && best <= 1.2 && currentTourIdx !== nearest.id - 1) {
+        updateTourUI(nearest.id - 1, false);
+      }
+    }
+
+    // =========================================================================
+    // 7. 2D MINI-MAP & FULL MAP RENDERER
+    // =========================================================================
+    const miniCanvas = document.getElementById('minimap-canvas');
+    const miniCtx = miniCanvas.getContext('2d');
+    const fullCanvas = document.getElementById('fullmap-canvas');
+    const fullCtx = fullCanvas.getContext('2d');
+
+    const CELL_COLORS = {
+      0: '#120e0a',
+      1: '#8a7f70',
+      2: '#a36443',
+      3: '#c4a168',
+      4: '#925335',
+      5: '#3e8ca8',
+      6: '#7cc6d6',
+      7: '#66b56d',
+      8: '#e8ba54',
+      9: '#a89271'
+    };
+
+    function drawMapOn(ctx, size, showLabels = false) {
+      const s = size / GRID_SIZE;
+      ctx.fillStyle = '#0e0b08';
+      ctx.fillRect(0, 0, size, size);
+
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const t = getCell(c, r);
+          if (t === 0) continue;
+          ctx.fillStyle = CELL_COLORS[t] || '#777';
+          ctx.fillRect(c * s + 0.5, r * s + 0.5, s - 1, s - 1);
+          if (t === 5) {
+            ctx.fillStyle = 'rgba(200, 240, 255, 0.35)';
+            ctx.fillRect(c * s + 1, r * s + s * 0.35, s - 2, s * 0.3);
+          }
+        }
+      }
+
+      // Draw doors
+      for (const d of doors) {
+        ctx.fillStyle = d.open ? '#65d178' : '#5e3819';
+        const dx = (d.col + 0.5) * s;
+        const dy = (d.row + 0.5) * s;
+        if (d.orientation === 'NS') {
+          ctx.fillRect(dx - s * 0.42, dy - 2.5, s * 0.84, 5);
+        } else {
+          ctx.fillRect(dx - 2.5, dy - s * 0.42, 5, s * 0.84);
+        }
+      }
+
+      // Tour stop numbers
+      if (showLabels) {
+        ctx.font = `bold ${Math.round(s * 0.48)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        TOUR_STOPS.forEach(stop => {
+          const sx = (stop.col + 0.5) * s;
+          const sy = (stop.row + 0.5) * s;
+          ctx.fillStyle = 'rgba(18, 13, 9, 0.78)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, s * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f0ca83';
+          ctx.fillText(String(stop.id), sx, sy + 0.5);
+        });
+      }
+
+      // Player position + view cone
+      const px = (player.x / CELL + GRID_SIZE / 2) * s;
+      const pz = (player.z / CELL + GRID_SIZE / 2) * s;
+      const dirX = -Math.sin(player.yaw);
+      const dirZ = -Math.cos(player.yaw);
+
+      ctx.fillStyle = 'rgba(240, 202, 131, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(px, pz);
+      const angle = Math.atan2(dirZ, dirX);
+      ctx.arc(px, pz, s * 1.45, angle - 0.48, angle + 0.48);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ff5544';
+      ctx.beginPath();
+      ctx.arc(px, pz, Math.max(4, s * 0.26), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Build Historical Info Tabs
+    function initInfoModal() {
+      const tabsEl = document.getElementById('info-tabs');
+      const bodyEl = document.getElementById('info-body');
+      function selectTab(id) {
+        const topic = HISTORY_TOPICS.find(t => t.id === id) || HISTORY_TOPICS[0];
+        tabsEl.querySelectorAll('.info-tab').forEach(b => b.classList.toggle('active', b.dataset.id === topic.id));
+        bodyEl.innerHTML = `<h3>${topic.title}</h3>${topic.html}`;
+      }
+      HISTORY_TOPICS.forEach((t, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'info-tab' + (idx === 0 ? ' active' : '');
+        btn.dataset.id = t.id;
+        btn.textContent = t.tab;
+        btn.addEventListener('click', () => selectTab(t.id));
+        tabsEl.appendChild(btn);
+      });
+      selectTab(HISTORY_TOPICS[0].id);
+    }
+
+    function initTeleportList() {
+      const list = document.getElementById('teleport-list');
+      TOUR_STOPS.forEach(stop => {
+        const b = document.createElement('button');
+        b.className = 'teleport-btn';
+        b.textContent = `${stop.id}. ${stop.title}`;
+        b.addEventListener('click', () => {
+          document.getElementById('map-modal').classList.remove('open');
+          updateTourUI(stop.id - 1, true);
+        });
+        list.appendChild(b);
+      });
+    }
+
+    // =========================================================================
+    // 8. INPUT LISTENERS (Desktop + Mobile Touch)
+    // =========================================================================
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (mode === 'fps' && e.code === 'KeyE') {
+        performInteraction(hoveredObj ? hoveredObj.userData.interact : null);
+      }
+      if (e.code === 'KeyM') {
+        document.getElementById('map-modal').classList.toggle('open');
+        drawMapOn(fullCtx, fullCanvas.width, true);
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    document.addEventListener('pointerlockchange', () => {
+      isPointerLocked = (document.pointerLockElement === renderer.domElement);
+      document.getElementById('fps-banner').classList.toggle('visible', mode === 'fps' && !isPointerLocked && !isTouchDevice());
+    });
+
+    renderer.domElement.addEventListener('mousedown', e => {
+      if (mode === 'orbit') {
+        orbit.dragging = true;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      if (mode !== 'fps') return;
+
+      // Left click: try interacting if hovering an object while pointer-locked
+      if (isPointerLocked && hoveredObj) {
+        performInteraction(hoveredObj.userData.interact);
+        return;
+      }
+
+      isDraggingLook = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('dblclick', () => {
+      if (mode === 'fps' && !isTouchDevice() && renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (e) {}
+      }
+    });
+
+    renderer.domElement.addEventListener('click', e => {
+      if (mode !== 'fps' || isPointerLocked) return;
+      // Direct raycast click on doors / lanterns / artifacts
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length > 0 && hits[0].distance < 7.0) {
+        performInteraction(hits[0].object.userData.interact);
+      }
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (mode === 'orbit' && orbit.dragging) {
+        const dx = e.clientX - lastMouse.x;
+        const dy = e.clientY - lastMouse.y;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        orbit.theta -= dx * 0.007;
+        orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.007, 0.28, 1.38);
+        return;
+      }
+      if (mode !== 'fps') return;
+      if (isPointerLocked) {
+        player.yaw -= e.movementX * 0.0024;
+        player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022, -1.05, 1.05);
+      } else if (isDraggingLook) {
+        const dx = e.clientX - lastMouse.x;
+        const dy = e.clientY - lastMouse.y;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        player.yaw -= dx * 0.0045;
+        player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.004, -1.05, 1.05);
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDraggingLook = false;
+      orbit.dragging = false;
+    });
+
+    renderer.domElement.addEventListener('wheel', e => {
+      if (mode === 'orbit') {
+        orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.04, 18, 92);
+      }
+    }, { passive: true });
+
+    // Touch camera look on canvas + Orbit pinch/drag
+    let touchLookId = null;
+    let lastTouch = { x: 0, y: 0 };
+    let pinchStart = null;
+    renderer.domElement.addEventListener('touchstart', e => {
+      if (e.touches.length === 2 && mode === 'orbit') {
+        pinchStart = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        return;
+      }
+      if (e.touches.length === 1) {
+        touchLookId = e.touches[0].identifier;
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    renderer.domElement.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && mode === 'orbit' && pinchStart) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        orbit.radius = THREE.MathUtils.clamp(orbit.radius - (d - pinchStart) * 0.12, 18, 92);
+        pinchStart = d;
+        return;
+      }
+      for (const t of e.touches) {
+        if (t.identifier === touchLookId) {
+          const dx = t.clientX - lastTouch.x;
+          const dy = t.clientY - lastTouch.y;
+          lastTouch = { x: t.clientX, y: t.clientY };
+          if (mode === 'orbit') {
+            orbit.theta -= dx * 0.008;
+            orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.008, 0.28, 1.38);
+          } else if (mode === 'fps') {
+            player.yaw -= dx * 0.0055;
+            player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0045, -1.05, 1.05);
+          }
+        }
+      }
+    }, { passive: true });
+
+    renderer.domElement.addEventListener('touchend', () => {
+      touchLookId = null;
+      pinchStart = null;
+    });
+
+    // Virtual Joystick
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyActive = false;
+    function updateJoy(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const maxR = rect.width * 0.36;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joystickVec.x = dx / maxR;
+      joystickVec.y = dy / maxR;
+    }
+    joyZone.addEventListener('touchstart', e => {
+      joyActive = true;
+      updateJoy(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    joyZone.addEventListener('touchmove', e => {
+      if (!joyActive) return;
+      updateJoy(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    joyZone.addEventListener('touchend', () => {
+      joyActive = false;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      joystickVec.x = 0;
+      joystickVec.y = 0;
+    });
+
+    // UI Button Bindings
+    function enterApp(startMode) {
+      initAudio();
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      setMode(startMode === 'orbit' ? 'orbit' : 'fps');
+      if (startMode === 'tour') startTour();
+    }
+
+    document.getElementById('btn-start-fps').addEventListener('click', () => enterApp('fps'));
+    document.getElementById('btn-start-tour').addEventListener('click', () => enterApp('tour'));
+    document.getElementById('btn-start-orbit').addEventListener('click', () => enterApp('orbit'));
+
+    document.getElementById('btn-mode-fps').addEventListener('click', () => setMode('fps'));
+    document.getElementById('btn-mode-orbit').addEventListener('click', () => setMode('orbit'));
+    document.getElementById('btn-tour').addEventListener('click', () => {
+      if (tourActive) stopTour();
+      else startTour();
+    });
+    document.getElementById('btn-tour-close').addEventListener('click', stopTour);
+    document.getElementById('btn-tour-prev').addEventListener('click', () => updateTourUI(currentTourIdx - 1, true));
+    document.getElementById('btn-tour-next').addEventListener('click', () => updateTourUI(currentTourIdx + 1, true));
+    document.getElementById('btn-lights').addEventListener('click', toggleAllLanterns);
+    document.getElementById('btn-info').addEventListener('click', () => {
+      document.getElementById('info-modal').classList.add('open');
+    });
+    document.getElementById('btn-map').addEventListener('click', () => {
+      document.getElementById('map-modal').classList.add('open');
+      drawMapOn(fullCtx, fullCanvas.width, true);
+    });
+    document.getElementById('minimap-card').addEventListener('click', () => {
+      document.getElementById('map-modal').classList.add('open');
+      drawMapOn(fullCtx, fullCanvas.width, true);
+    });
+    document.getElementById('btn-reset').addEventListener('click', resetPosition);
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+    document.getElementById('mob-interact').addEventListener('click', () => {
+      performInteraction(hoveredObj ? hoveredObj.userData.interact : null);
+    });
+    document.getElementById('mob-jump-map').addEventListener('click', () => {
+      document.getElementById('map-modal').classList.add('open');
+      drawMapOn(fullCtx, fullCanvas.width, true);
+    });
+
+    // Click on full map to teleport
+    fullCanvas.addEventListener('click', e => {
+      const rect = fullCanvas.getBoundingClientRect();
+      const col = Math.floor(((e.clientX - rect.left) / rect.width) * GRID_SIZE);
+      const row = Math.floor(((e.clientY - rect.top) / rect.height) * GRID_SIZE);
+      if (isWalkable(col, row)) {
+        document.getElementById('map-modal').classList.remove('open');
+        teleportTo(col, row, player.yaw, 'Tanlangan nuqtaga o‘tdingiz');
+      }
+    });
+
+    // Close modals
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.close).classList.remove('open');
+      });
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(bd => {
+      bd.addEventListener('click', e => {
+        if (e.target === bd) bd.classList.remove('open');
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 9. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const promptEl = document.getElementById('interact-prompt');
+    const crosshairEl = document.getElementById('crosshair');
+    let mapTick = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Animate doors smoothly
+      for (const d of doors) {
+        d.angle += (d.targetAngle - d.angle) * Math.min(1, dt * 8);
+        d.pivot.rotation.y = d.angle;
+      }
+
+      // Animate torch flames
+      for (const l of lanterns) {
+        if (!l.on) continue;
+        const flick = 0.88 + Math.sin(t * 9.5 + l.phase) * 0.1 + Math.sin(t * 17 + l.phase) * 0.05;
+        if (l.light) l.light.intensity = l.baseIntensity * flick;
+        l.flame.scale.set(1, 0.9 + Math.sin(t * 12 + l.phase) * 0.15, 1);
+        l.sprite.scale.set(1.12 * flick, 1.12 * flick, 1);
+      }
+
+      // Scroll water texture
+      texWater.offset.x = (t * 0.12) % 1;
+
+      // Water droplets & ripples
+      for (let i = 0; i < waterDroplets.length; i++) {
+        const dr = waterDroplets[i];
+        dr.y -= dr.speed * dt;
+        if (dr.y <= 0.04) {
+          dr.y = dr.startY;
+          waterRipples[i].age = 0;
+        }
+        dr.mesh.position.y = dr.y;
+
+        const rp = waterRipples[i];
+        rp.age += dt * 1.15;
+        const sc = 0.6 + rp.age * 4.5;
+        rp.mesh.scale.set(sc, sc, 1);
+        rp.mesh.material.opacity = Math.max(0, 0.52 * (1 - rp.age));
+      }
+
+      // Dust motes drift
+      const dustObj = scene.getObjectByName('dust');
+      if (dustObj) {
+        dustObj.position.y = Math.sin(t * 0.3) * 0.25;
+        dustObj.rotation.y = t * 0.012;
+      }
+
+      if (mode === 'fps') {
+        // Movement input
+        let moveF = 0;
+        let moveR = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) moveF += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) moveF -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveR += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveR -= 1;
+
+        moveF -= joystickVec.y;
+        moveR += joystickVec.x;
+
+        const len = Math.hypot(moveF, moveR);
+        if (len > 0.01) {
+          moveF /= Math.max(1, len);
+          moveR /= Math.max(1, len);
+
+          const sinY = Math.sin(player.yaw);
+          const cosY = Math.cos(player.yaw);
+          const vx = (-sinY * moveF + cosY * moveR) * player.speed * dt;
+          const vz = (-cosY * moveF - sinY * moveR) * player.speed * dt;
+
+          // Slide cleanly along walls
+          if (canStandAt(player.x + vx, player.z)) player.x += vx;
+          if (canStandAt(player.x, player.z + vz)) player.z += vz;
+
+          player.bobPhase += dt * 9.0;
+        }
+
+        const floorY = updateCameraHeight();
+        const bob = len > 0.05 ? Math.sin(player.bobPhase) * 0.045 : 0;
+        camera.position.set(player.x, floorY + player.y + bob, player.z);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+
+        // Center raycast for interaction prompt
+        raycaster.setFromCamera(centerNDC, camera);
+        const hits = raycaster.intersectObjects(interactables, false);
+        if (hits.length > 0 && hits[0].distance < 4.6) {
+          hoveredObj = hits[0].object;
+          const d = hoveredObj.userData.interact;
+          const txt = d.label || (d.title ? `Ko‘rish: ${d.title}` : 'Foydalanish');
+          promptEl.textContent = `[E] / Bosish — ${txt}`;
+          promptEl.classList.add('visible');
+          crosshairEl.classList.add('highlight');
+        } else {
+          hoveredObj = null;
+          promptEl.classList.remove('visible');
+          crosshairEl.classList.remove('highlight');
+        }
+      } else if (mode === 'orbit') {
+        const cx = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        const cy = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+        const cz = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(orbit.target);
+        if (playerMarker) {
+          playerMarker.position.set(player.x, 0, player.z);
+          playerMarker.position.y = Math.sin(t * 3.0) * 0.25;
+        }
+      } else {
+        // Gentle hero camera orbit while on welcome screen
+        camera.position.set(Math.sin(t * 0.14) * 42, 26, Math.cos(t * 0.14) * 42);
+        camera.lookAt(0, 0, 0);
+      }
+
+      // Throttled UI updates (mini-map & zone label)
+      mapTick++;
+      if (mapTick % 4 === 0 && mode !== 'loading') {
+        drawMapOn(miniCtx, miniCanvas.width, false);
+        if (document.getElementById('map-modal').classList.contains('open')) {
+          drawMapOn(fullCtx, fullCanvas.width, true);
+        }
+        detectCurrentZone();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    window.addEventListener('load', () => {
+      initInfoModal();
+      initTeleportList();
+      buildWorld();
+      // Reveal ceiling briefly for loading backdrop orbit look
+      ceilingGroup.visible = false;
+      document.getElementById('start-actions').classList.add('visible');
+      animate();
+    });
+  })();
+  </script>
+</body>
+</html>
